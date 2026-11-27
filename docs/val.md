@@ -257,12 +257,14 @@ limits apply to text that can grow with runtime data; names from your code
   noting how many calls were skipped:
 
   ```json
-  {"seq":501,"type":"val","file":"app/models/order.rb","line":55,"suppressed":true,"suppressed_count":1246,"wall_time":1790526416.5963955,"mono_time":1061.0,"run_id":"20260927T162656Z-1108765-4c1d93a0","schema":1}
+  {"seq":501,"type":"val","file":"app/models/order.rb","line":55,"suppressed":true,"suppressed_count":1246,"after_site_seq":500,"wall_time":1790526416.5963955,"mono_time":1061.0,"run_id":"20260927T162656Z-1108765-4c1d93a0","schema":1}
   ```
 
   It has the same `seq`, `type`, and closing fields as every record and takes
   the next `seq`, but has no `site_seq`, caller details, or value. Skipped calls
-  take no numbers, so `seq` and `site_seq` never skip.
+  take no numbers, so `seq` and `site_seq` never skip. `after_site_seq` is the
+  `site_seq` of the site's record that reached the limit, so it names the minute
+  the count belongs to.
 
   The site's last record before its limit, the 500th that minute, has
   `"site_limit": {"calls": 500, "seconds": 60}`, right after `since_prev_at_site`:

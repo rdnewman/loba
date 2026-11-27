@@ -83,10 +83,15 @@ module Loba
             end
           end
 
+          # Skipped calls take no site_seq, so @site_seq is still the number of
+          # the record that reached the window's limit.
           def write_suppression(suppressed_count)
             return if suppressed_count.zero?
 
-            destination.write(Records::Suppression.fields(site:, suppressed_count:, seq: yield))
+            fields = Records::Suppression.fields(
+              site:, suppressed_count:, after_site_seq: @site_seq, seq: yield
+            )
+            destination.write(fields)
           end
 
           def advance_diff(now)

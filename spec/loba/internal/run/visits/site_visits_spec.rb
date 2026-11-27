@@ -71,9 +71,20 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits do
 
         expect(JSON.parse(sink.string, symbolize_names: true)).to include(
           seq: 42, type: "ts", file: "app/models/order.rb", line: 10,
-          suppressed: true, suppressed_count: 2
+          suppressed: true, suppressed_count: 2, after_site_seq: cap
         )
         expect(result).to include(site_seq: cap + 1)
+      end
+
+      it "ties the record to its own window's capped record, not the first window's" do
+        sink = StringIO.new
+        destination = destination_to(sink)
+        (cap + 1).times { site_visits.note(now: 100.0, destination:) { 1 } }
+        (cap + 1).times { site_visits.note(now: 160.0, destination:) { 1 } }
+
+        site_visits.note(now: 220.0, destination:) { 1 }
+
+        expect(JSON.parse(sink.string.lines.last)).to include("after_site_seq" => cap * 2)
       end
 
       it "keeps numbering and timing from the site's last counted call" do
@@ -124,7 +135,7 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits do
       site_visits.flush { 7 }
 
       expect(JSON.parse(sink.string, symbolize_names: true))
-        .to include(seq: 7, type: "val", suppressed: true, suppressed_count: 1)
+        .to include(seq: 7, type: "val", suppressed: true, suppressed_count: 1, after_site_seq: cap)
     end
 
     it "writes nothing, and asks for no number, when the open window skipped none",

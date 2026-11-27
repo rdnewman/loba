@@ -126,12 +126,14 @@ the process exiting (by any means but `exit!` or `kill -9`), writes one record
 noting how many were skipped:
 
 ```json
-{"seq":501,"type":"ts","file":"app/models/cart.rb","line":10,"suppressed":true,"suppressed_count":3,"wall_time":1790776456.2902832,"mono_time":47675.468684261,"run_id":"20260930T135416Z-5-e7905d1f","schema":1}
+{"seq":501,"type":"ts","file":"app/models/cart.rb","line":10,"suppressed":true,"suppressed_count":3,"after_site_seq":500,"wall_time":1790776456.2902832,"mono_time":47675.468684261,"run_id":"20260930T135416Z-5-e7905d1f","schema":1}
 ```
 
 The site's last checkpoint before its limit, the 500th that minute, has
 `"site_limit": {"calls": 500, "seconds": 60}`, right after `since_prev_ts`, so the
 file shows the limit was reached even if the record counting skipped calls is never written.
+That record's `after_site_seq` is the `site_seq` of the checkpoint that reached the
+limit, so it names the minute the count belongs to.
 
 A `Loba.ts` and a `Loba.val` on the same line are separate call sites, each with
 its own `site_seq` and its own limit.
