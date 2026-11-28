@@ -149,7 +149,7 @@ bookkeeping that repeats from line to line.
 | `label` | The given or inferred label, or `null` |
 | `file`, `line` | Where `Loba.val` was called; `file` is the path Ruby loaded that file by, usually absolute inside an app |
 | `class_name` | The caller's class, or the class itself inside a class method; `"<anonymous class>"` for an unnamed one |
-| `method_name` | The caller's method; `"<anonymous method>"` outside any method |
+| `method_name` | The caller's method; outside any method, Ruby's name for the frame, as a backtrace shows it: `"<main>"` (a script's top level), `"<top (required)>"` (a required file's, or irb's), `"<class:Foo>"`, `"<module:Foo>"` |
 | `method_type` | `"instance"` or `"class"` |
 | `site_seq` | Order of this record among records from the same call site (file and line) |
 | `since_prev_at_site` | Seconds since the previous record from the same call site, exactly the difference between their `mono_time` values; `null` for the first. A record counting skipped calls doesn't count as a previous record. |

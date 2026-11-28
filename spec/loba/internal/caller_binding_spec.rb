@@ -115,6 +115,16 @@ class CallerBindingReader
   end
 end
 
+LOADED_FILE_CALLER_BINDING = Loba::Internal::CallerBinding.capture
+
+class ClassBodyCapture
+  CALLER_BINDING = Loba::Internal::CallerBinding.capture
+end
+
+module ModuleBodyCapture
+  CALLER_BINDING = Loba::Internal::CallerBinding.capture
+end
+
 # Each example captures a CallerBinding in the frame under test, then reads it
 # after that frame has returned.
 RSpec.describe Loba::Internal::CallerBinding do
@@ -263,12 +273,41 @@ RSpec.describe Loba::Internal::CallerBinding do
       end
     end
 
-    # Rare but real: a bare script or a top-level rake task body.
+    # Outside any method, the name is Ruby's own name for the frame, as a
+    # backtrace shows it.
+    context "when captured at the top level of a script" do
+      it 'returns "<main>"' do
+        caller_binding = TOPLEVEL_BINDING.eval("Loba::Internal::CallerBinding.capture")
+
+        expect(caller_binding.method_name).to eq("<main>")
+      end
+    end
+
+    context "when captured at the top level of a required or loaded file" do
+      it 'returns "<top (required)>"' do
+        expect(LOADED_FILE_CALLER_BINDING.method_name).to eq("<top (required)>")
+      end
+    end
+
+    # This spec file is loaded, so a block outside any method here is in a
+    # "<top (required)>" frame; a script's top-level block would be in "<main>".
     context "when captured in a lambda outside any method" do
-      it 'returns "<anonymous method>"' do
+      it "returns the name of the frame the lambda was written in" do
         caller_binding = -> { described_class.capture }.call
 
-        expect(caller_binding.method_name).to eq("<anonymous method>")
+        expect(caller_binding.method_name).to eq("<top (required)>")
+      end
+    end
+
+    context "when captured in a class body" do
+      it 'returns "<class:" and the class name' do
+        expect(ClassBodyCapture::CALLER_BINDING.method_name).to eq("<class:ClassBodyCapture>")
+      end
+    end
+
+    context "when captured in a module body" do
+      it 'returns "<module:" and the module name' do
+        expect(ModuleBodyCapture::CALLER_BINDING.method_name).to eq("<module:ModuleBodyCapture>")
       end
     end
 
