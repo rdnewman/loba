@@ -16,12 +16,13 @@ module Loba
             @destination = nil
             @site_seq = 0
             @last_mono_time = nil
-            @window = Window.new
+            @window = nil
           end
 
           # Handles one call at the site. If the call ends a window that
-          # skipped calls, first writes a record counting them. Then counts the
-          # call against the cap and, unless it's skipped, numbers it.
+          # reached its limit, first writes a record counting the calls it
+          # skipped, possibly 0. Then counts the call against the cap and,
+          # unless it's skipped, numbers it.
           #
           # @param now [Float] a monotonic clock reading
           # @param destination [Destination, nil] where the site's records go;
@@ -47,13 +48,13 @@ module Loba
             advance(now)
           end
 
-          # Writes a record counting the calls the open window has skipped, if
-          # any; for when the process exits.
+          # Writes a record counting the calls the open window has skipped,
+          # possibly 0, if it reached its limit; for when the process exits.
           #
           # @yieldreturn (see #note)
           # @return [void]
           def flush(&)
-            write_suppression(window.skipped, &)
+            write_suppression(&)
           end
 
         private
@@ -67,7 +68,11 @@ module Loba
           end
 
           def roll(now:, &)
-            write_suppression(window.roll(now:), &)
+            @window ||= Window.new(started_at: now)
+            return unless window.over?(now:)
+
+            write_suppression(&)
+            @window = Window.new(started_at: now)
           end
 
           def advance(now)
@@ -83,10 +88,15 @@ module Loba
             end
           end
 
-          def write_suppression(suppressed_count)
-            return if suppressed_count.zero?
+          # Skipped calls take no site_seq, so @site_seq is still the number of
+          # the record that reached the window's limit.
+          def write_suppression
+            return unless window.reached_limit?
 
-            destination.write(Records::Suppression.fields(site:, suppressed_count:, seq: yield))
+            fields = Records::Suppression.fields(
+              site:, suppressed_count: window.skipped, after_site_seq: @site_seq, seq: yield
+            )
+            destination.write(fields)
           end
 
           def advance_diff(now)

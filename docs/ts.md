@@ -121,17 +121,21 @@ An unknown option raises Ruby's `ArgumentError` at the call.
 ## Limits
 
 Each call site writes at most 500 checkpoints a minute, as with `Loba.val`.
-Calls past that write nothing; the first call to that site after the minute, or
-the process exiting (by any means but `exit!` or `kill -9`), writes one record
-noting how many were skipped:
+Calls past that write nothing. When a site reaches its limit, the first call to
+that site after the minute, or the process exiting (by any means but `exit!` or
+`kill -9`), writes one record noting how many were skipped, `0` if the site
+stopped at exactly 500:
 
 ```json
-{"seq":501,"type":"ts","file":"app/models/cart.rb","line":10,"suppressed":true,"suppressed_count":3,"wall_time":1790776456.2902832,"mono_time":47675.468684261,"run_id":"20260930T135416Z-5-e7905d1f","schema":1}
+{"seq":501,"type":"ts","file":"app/models/cart.rb","line":10,"suppressed":true,"suppressed_count":3,"after_site_seq":500,"wall_time":1790776456.2902832,"mono_time":47675.468684261,"run_id":"20260930T135416Z-5-e7905d1f","schema":1}
 ```
 
 The site's last checkpoint before its limit, the 500th that minute, has
 `"site_limit": {"calls": 500, "seconds": 60}`, right after `since_prev_ts`, so the
 file shows the limit was reached even if the record counting skipped calls is never written.
+That record's `after_site_seq` is the `site_seq` of the checkpoint that reached the
+limit, so it names the minute the count belongs to. A `site_limit` checkpoint with
+no count record naming its `site_seq` means that count was lost.
 
 A `Loba.ts` and a `Loba.val` on the same line are separate call sites, each with
 its own `site_seq` and its own limit.

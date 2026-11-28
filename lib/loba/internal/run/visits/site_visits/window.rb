@@ -3,9 +3,9 @@ module Loba
     class Run
       class Visits
         class SiteVisits
-          # One call site's current window of time: how many calls it has counted,
+          # One window of time at a call site: how many calls it has counted,
           # and how many it has skipped since reaching its cap. Once a window
-          # skips a call, it skips every call until it ends.
+          # skips a call, it skips every call until it's over.
           class Window
             # Calls one window may count before skipping.
             CAP = 500
@@ -22,25 +22,17 @@ module Loba
             # @return [Integer] calls skipped in this window
             attr_reader :skipped
 
-            # Starts with no window open; the first #roll opens one.
-            def initialize
-              @started_at = nil
+            # @param started_at [Float] a monotonic clock reading
+            def initialize(started_at:)
+              @started_at = started_at
               @count = 0
               @skipped = 0
             end
 
-            # Opens the window if none is open. If a window's length has passed
-            # since it opened, ends it and opens a fresh one, with a fresh cap,
-            # starting at +now+.
-            #
             # @param now [Float] a monotonic clock reading
-            # @return [Integer] calls the ended window skipped; +0+ if none, or if
-            #   the window is still open
-            def roll(now:)
-              @started_at ||= now
-              return 0 unless now - @started_at >= LENGTH
-
-              skipped.tap { reset(now) }
+            # @return [Boolean] +true+ once the window's length has passed since it started
+            def over?(now:)
+              now - @started_at >= LENGTH
             end
 
             # Counts one call against the cap, skipping it if the cap is reached.
@@ -59,17 +51,15 @@ module Loba
               @count == CAP
             end
 
-            # @return [Boolean] +true+ once the window has skipped a call, until it ends
-            def skipping?
-              skipped.positive?
+            # @return [Boolean] +true+ once the window has counted the call that
+            #   reaches the cap, whether or not it has skipped any since
+            def reached_limit?
+              @count >= CAP
             end
 
-          private
-
-            def reset(now)
-              @started_at = now
-              @count = 0
-              @skipped = 0
+            # @return [Boolean] +true+ once the window has skipped a call
+            def skipping?
+              skipped.positive?
             end
           end
         end

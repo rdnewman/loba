@@ -196,7 +196,7 @@ RSpec.describe Loba, ".value" do
 
     suppression = JSON.parse(sink.string.lines.last, symbolize_names: true)
     expect(suppression.keys).to eq(
-      [:seq, :type, :file, :line, :suppressed, :suppressed_count,
+      [:seq, :type, :file, :line, :suppressed, :suppressed_count, :after_site_seq,
        :wall_time, :mono_time, :run_id, :schema]
     )
   end

@@ -2,8 +2,8 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits::Window do
   let(:cap) { 500 }
 
   describe "#count_call" do
-    it "doesn't skip calls up to the cap" do
-      window = described_class.new
+    it "lets calls through up to the cap" do
+      window = described_class.new(started_at: 100.0)
 
       cap.times { window.count_call }
 
@@ -11,7 +11,7 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits::Window do
     end
 
     it "skips the call that crosses the cap" do
-      window = described_class.new
+      window = described_class.new(started_at: 100.0)
       cap.times { window.count_call }
 
       window.count_call
@@ -20,7 +20,7 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits::Window do
     end
 
     it "counts each skipped call", :aggregate_failures do
-      window = described_class.new
+      window = described_class.new(started_at: 100.0)
       expect(window.skipped).to eq(0)
 
       (cap + 3).times { window.count_call }
@@ -31,7 +31,7 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits::Window do
 
   describe "#at_cap?" do
     it "is true once the call that reaches the cap is counted", :aggregate_failures do
-      window = described_class.new
+      window = described_class.new(started_at: 100.0)
       (cap - 1).times { window.count_call }
       expect(window).not_to be_at_cap
 
@@ -41,59 +41,47 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits::Window do
     end
 
     it "is false once a call past the cap is counted" do
-      window = described_class.new
+      window = described_class.new(started_at: 100.0)
       (cap + 1).times { window.count_call }
 
       expect(window).not_to be_at_cap
     end
   end
 
-  describe "#roll" do
-    it "starts the window at its first roll, open for its length", :aggregate_failures do
-      window = described_class.new
-      window.roll(now: 100.0)
-      (cap + 1).times { window.count_call }
+  describe "#reached_limit?" do
+    it "is false while fewer calls than the cap have been counted" do
+      window = described_class.new(started_at: 100.0)
+      (cap - 1).times { window.count_call }
 
-      window.roll(now: 159.9)
-
-      expect(window).to be_skipping
-      expect(window.skipped).to eq(1)
+      expect(window.reached_limit?).to be(false)
     end
 
-    it "ends the window once its length has passed, returning the calls it skipped" do
-      window = described_class.new
-      window.roll(now: 100.0)
-      (cap + 2).times { window.count_call }
-
-      expect(window.roll(now: 160.0)).to eq(2)
-    end
-
-    it "returns 0 for an open window, or an ended one that skipped nothing", :aggregate_failures do
-      window = described_class.new
-
-      expect(window.roll(now: 100.0)).to eq(0)
-      expect(window.roll(now: 160.0)).to eq(0)
-    end
-
-    it "starts a fresh window, with a fresh cap, when one ends", :aggregate_failures do
-      window = described_class.new
-      window.roll(now: 100.0)
-      (cap + 1).times { window.count_call }
-
-      window.roll(now: 160.0)
+    it "is true once the call that reaches the cap is counted, with nothing skipped" do
+      window = described_class.new(started_at: 100.0)
       cap.times { window.count_call }
 
-      expect(window).not_to be_skipping
-      expect(window.skipped).to eq(0)
+      expect(window.reached_limit?).to be(true)
     end
 
-    it "times the fresh window from the roll that started it" do
-      window = described_class.new
-      window.roll(now: 100.0)
-      window.roll(now: 170.0)
+    it "stays true once calls past the cap are skipped" do
+      window = described_class.new(started_at: 100.0)
       (cap + 1).times { window.count_call }
 
-      expect(window.roll(now: 229.9)).to eq(0)
+      expect(window.reached_limit?).to be(true)
+    end
+  end
+
+  describe "#over?" do
+    it "is false until the window's length has passed since it started" do
+      window = described_class.new(started_at: 100.0)
+
+      expect(window.over?(now: 159.9)).to be(false)
+    end
+
+    it "is true from the moment the window's length has passed" do
+      window = described_class.new(started_at: 100.0)
+
+      expect(window.over?(now: 160.0)).to be(true)
     end
   end
 end
