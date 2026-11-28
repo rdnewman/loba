@@ -68,8 +68,8 @@ Fields come in this order on every line, as with
 | `failed_writes` | Present only when earlier records to this sink couldn't be written: their `count`, the `seq` of the first and last of them (`first_seq`, `last_seq`), and the first `error` (see [Where records go](val.md#where-records-go)) |
 | `label` | The given label, or `null` |
 | `file`, `line` | Where `Loba.ts` was called; `file` is the path Ruby loaded that file by, usually absolute inside an app |
-| `class_name` | The caller's class, or the class itself inside a class method; `"<anonymous class>"` for an unnamed one |
-| `method_name` | The caller's method; outside any method, Ruby's name for the frame, as a backtrace shows it, such as `"<main>"` (a script's top level), `"<top (required)>"` (a required file's, or irb's), `"<class:Foo>"`, `"<module:Foo>"` |
+| `class_name` | The caller's class, or the class or module itself inside one of its class methods or its `class << self` body; `"<anonymous class>"` for an unnamed one |
+| `method_name` | The caller's method; outside any method, Ruby's name for the frame, as a backtrace shows it, such as `"<main>"` (a script's top level), `"singleton class"` (a `class << self` body), `"<top (required)>"` (a required file's, or irb's), `"<class:Foo>"`, `"<module:Foo>"` |
 | `method_type` | `"instance"` or `"class"` |
 | `site_seq` | Order of this record among checkpoints from the same call site (file and line) |
 | `since_prev_ts` | Seconds since the previous checkpoint anywhere in the run; `null` for the first |

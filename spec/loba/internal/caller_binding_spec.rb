@@ -211,6 +211,75 @@ RSpec.describe Loba::Internal::CallerBinding do
       end
     end
 
+    context "when captured in a class's singleton class body" do
+      it "returns the class's own name" do
+        caller_binding =
+          class << NamedRubyClass
+            Loba::Internal::CallerBinding.capture # rubocop:disable RSpec/DescribedClass -- unreachable from a class body
+          end
+
+        expect(caller_binding.class_name).to eq("NamedRubyClass")
+      end
+    end
+
+    context "when captured in a block evaluated in a module's singleton class" do
+      it "returns the module's own name" do
+        singleton_class = NamedRubyModule.singleton_class
+
+        caller_binding = singleton_class.class_eval { Loba::Internal::CallerBinding.capture }
+
+        expect(caller_binding.class_name).to eq("NamedRubyModule")
+      end
+    end
+
+    context "when captured in a plain object's singleton class body" do
+      it 'returns "<anonymous class>"' do
+        caller_binding =
+          class << Object.new
+            Loba::Internal::CallerBinding.capture # rubocop:disable RSpec/DescribedClass -- unreachable from a class body
+          end
+
+        expect(caller_binding.class_name).to eq("<anonymous class>")
+      end
+    end
+
+    context "when captured in a BasicObject's singleton class body" do
+      it 'returns "<anonymous class>"' do
+        caller_binding =
+          class << PlainBasicObject.new
+            ::Loba::Internal::CallerBinding.capture # rubocop:disable Style/RedundantConstantBase -- BasicObject has no top-level constants
+          end
+
+        expect(caller_binding.class_name).to eq("<anonymous class>")
+      end
+    end
+
+    context "when captured in the singleton class body of an anonymous class that names itself" do
+      it "returns the name the class gives" do
+        self_named_class = Class.new { def self.name = "User" }
+
+        caller_binding =
+          class << self_named_class
+            Loba::Internal::CallerBinding.capture # rubocop:disable RSpec/DescribedClass -- unreachable from a class body
+          end
+
+        expect(caller_binding.class_name).to eq("User")
+      end
+    end
+
+    context "when captured in a singleton class body nested in another" do
+      it 'returns "<anonymous class>", unwrapping only one level' do
+        caller_binding =
+          class << NamedRubyClass
+            class << self
+              Loba::Internal::CallerBinding.capture # rubocop:disable RSpec/DescribedClass -- unreachable from a class body
+            end
+          end
+
+        expect(caller_binding.class_name).to eq("<anonymous class>")
+      end
+    end
+
     context "when captured at the top level of a script" do
       it 'returns "Object"' do
         caller_binding = TOPLEVEL_BINDING.eval("Loba::Internal::CallerBinding.capture")
@@ -226,6 +295,17 @@ RSpec.describe Loba::Internal::CallerBinding do
         caller_binding = PlainOldRubyObject.new.caller_binding
 
         expect(caller_binding.method_type).to eq(:instance)
+      end
+    end
+
+    context "when captured in a class's singleton class body" do
+      it "returns :class" do
+        caller_binding =
+          class << NamedRubyClass
+            Loba::Internal::CallerBinding.capture # rubocop:disable RSpec/DescribedClass -- unreachable from a class body
+          end
+
+        expect(caller_binding.method_type).to eq(:class)
       end
     end
 
@@ -308,6 +388,17 @@ RSpec.describe Loba::Internal::CallerBinding do
     context "when captured in a module body" do
       it 'returns "<module:" and the module name' do
         expect(ModuleBodyCapture::CALLER_BINDING.method_name).to eq("<module:ModuleBodyCapture>")
+      end
+    end
+
+    context "when captured in a singleton class body" do
+      it 'returns "singleton class"' do
+        caller_binding =
+          class << NamedRubyClass
+            Loba::Internal::CallerBinding.capture # rubocop:disable RSpec/DescribedClass -- unreachable from a class body
+          end
+
+        expect(caller_binding.method_name).to eq("singleton class")
       end
     end
 

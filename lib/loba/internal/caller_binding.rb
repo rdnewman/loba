@@ -47,7 +47,8 @@ module Loba
       end
 
       # @return [String] the frame's class, or the class or module itself inside
-      #   a class or module method; +"<anonymous class>"+ if it has no name
+      #   a class or module method or its +class << self+ body;
+      #   +"<anonymous class>"+ if it has no name
       def class_name
         value = Text.name_of(frame_module)
 
@@ -58,8 +59,9 @@ module Loba
         end
       end
 
-      # @return [Symbol] +:class+ inside a class or module method; otherwise
-      #   +:instance+
+      # @return [Symbol] +:class+ when +self+ is a class or module (a class or
+      #   module method, or a class, module, or +class << self+ body);
+      #   otherwise +:instance+
       def method_type
         if module_self?
           :class
@@ -70,7 +72,8 @@ module Loba
 
       # @return [Symbol, String] the frame's method, including the method that
       #   encloses a block or lambda; outside any method, Ruby's own name for
-      #   the frame, as a backtrace shows it: +"<main>"+, +"<top (required)>"+,
+      #   the frame, as a backtrace shows it, such as +"<main>"+,
+      #   +"singleton class"+ (a +class << self+ body), +"<top (required)>"+,
       #   +"<class:Foo>"+, +"<module:Foo>"+
       def method_name
         value = frame_binding.eval("__method__")
@@ -141,11 +144,29 @@ module Loba
 
       def frame_module
         if module_self?
-          frame_self
+          module_of_frame_self
         else
           class_of_frame_self
         end
       end
+
+      # In a class or module's singleton class (a +class << self+ body), the
+      # class or module it belongs to, whose methods are defined there.
+      def module_of_frame_self
+        if singleton_of_module?
+          attached_object
+        else
+          frame_self
+        end
+      end
+
+      def singleton_of_module?
+        return false unless ::Module.instance_method(:singleton_class?).bind_call(frame_self)
+
+        ::Module === attached_object # rubocop:disable Style/CaseEquality -- see module_self?
+      end
+
+      def attached_object = ::Class.instance_method(:attached_object).bind_call(frame_self)
 
       def instance_variable_of_frame_self(name)
         ::Kernel.instance_method(:instance_variable_get).bind_call(frame_self, name)
