@@ -111,7 +111,21 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits do
       end
     end
 
-    context "when the call ends a window that skipped none" do
+    context "when the call ends a window that reached its limit but skipped none" do
+      it "writes a record counting 0 skipped calls, after the window's capped record" do
+        sink = StringIO.new
+        destination = destination_to(sink)
+        cap.times { site_visits.note(now: 100.0, destination:) { 1 } }
+
+        site_visits.note(now: 160.0, destination:) { 42 }
+
+        expect(JSON.parse(sink.string, symbolize_names: true)).to include(
+          seq: 42, suppressed: true, suppressed_count: 0, after_site_seq: cap
+        )
+      end
+    end
+
+    context "when the call ends a window that stayed below its limit" do
       it "writes nothing and asks for no number", :aggregate_failures do
         sink = StringIO.new
         destination = destination_to(sink)
@@ -122,6 +136,58 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits do
 
         expect(sink.string).to be_empty
         expect(asked).to be(false)
+      end
+    end
+
+    describe "window timing" do
+      it "ends the first window a minute after the site's first call, not a later one",
+         :aggregate_failures do
+        destination = destination_to(StringIO.new)
+        site_visits.note(now: 100.0, destination:) { 1 }
+        cap.times { site_visits.note(now: 150.0, destination:) { 1 } }
+
+        still_skipping = site_visits.note(now: 159.9, destination:) { 1 }
+        next_window = site_visits.note(now: 160.0, destination:) { 1 }
+
+        expect(still_skipping).to eq(:suppressed)
+        expect(next_window).to include(site_seq: cap + 1)
+      end
+
+      it "ends a window that stayed below its limit, timing the next from the call that ended it",
+         :aggregate_failures do
+        destination = destination_to(StringIO.new)
+        site_visits.note(now: 100.0, destination:) { 1 }
+        site_visits.note(now: 170.0, destination:) { 1 }
+        cap.times { site_visits.note(now: 175.0, destination:) { 1 } }
+
+        still_skipping = site_visits.note(now: 229.9, destination:) { 1 }
+        next_window = site_visits.note(now: 230.0, destination:) { 1 }
+
+        expect(still_skipping).to eq(:suppressed)
+        expect(next_window).to include(site_seq: cap + 2)
+      end
+
+      it "gives the next window a fresh count after one that stayed below its limit" do
+        destination = destination_to(StringIO.new)
+        (cap - 1).times { site_visits.note(now: 100.0, destination:) { 1 } }
+        (cap - 1).times { site_visits.note(now: 160.0, destination:) { 1 } }
+
+        result = site_visits.note(now: 160.0, destination:) { 1 }
+
+        expect(result).to include(site_seq: (cap * 2) - 1)
+      end
+
+      it "times the next window from the call that ended the last one", :aggregate_failures do
+        destination = destination_to(StringIO.new)
+        (cap + 1).times { site_visits.note(now: 100.0, destination:) { 1 } }
+        site_visits.note(now: 170.0, destination:) { 1 }
+        cap.times { site_visits.note(now: 175.0, destination:) { 1 } }
+
+        still_skipping = site_visits.note(now: 229.9, destination:) { 1 }
+        next_window = site_visits.note(now: 230.0, destination:) { 1 }
+
+        expect(still_skipping).to eq(:suppressed)
+        expect(next_window).to include(site_seq: (cap * 2) + 1)
       end
     end
   end
@@ -138,7 +204,18 @@ RSpec.describe Loba::Internal::Run::Visits::SiteVisits do
         .to include(seq: 7, type: "val", suppressed: true, suppressed_count: 1, after_site_seq: cap)
     end
 
-    it "writes nothing, and asks for no number, when the open window skipped none",
+    it "writes a record counting 0 skipped calls when the open window reached its limit" do
+      sink = StringIO.new
+      destination = destination_to(sink)
+      cap.times { site_visits.note(now: 100.0, destination:) { 1 } }
+
+      site_visits.flush { 7 }
+
+      expect(JSON.parse(sink.string, symbolize_names: true))
+        .to include(seq: 7, suppressed: true, suppressed_count: 0, after_site_seq: cap)
+    end
+
+    it "writes nothing, and asks for no number, when the open window stayed below its limit",
        :aggregate_failures do
       sink = StringIO.new
       destination = destination_to(sink)

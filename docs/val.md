@@ -251,10 +251,10 @@ limits apply to text that can grow with runtime data; names from your code
   cut; `cut` says where, and how many were left out.
 - Nesting deeper than 5 levels is rendered as text.
 - Each call site writes at most 500 records a minute. Calls past that write
-  nothing, and skip evaluating and serializing their value. The first call to
-  that site after the minute, or the process exiting (by any means but `exit!` or
-  `kill -9`), writes one record
-  noting how many calls were skipped:
+  nothing, and skip evaluating and serializing their value. When a site reaches
+  its limit, the first call to that site after the minute, or the process exiting
+  (by any means but `exit!` or `kill -9`), writes one record noting how many calls
+  were skipped, `0` if the site stopped at exactly 500:
 
   ```json
   {"seq":501,"type":"val","file":"app/models/order.rb","line":55,"suppressed":true,"suppressed_count":1246,"after_site_seq":500,"wall_time":1790526416.5963955,"mono_time":1061.0,"run_id":"20260927T162656Z-1108765-4c1d93a0","schema":1}
@@ -269,7 +269,8 @@ limits apply to text that can grow with runtime data; names from your code
   The site's last record before its limit, the 500th that minute, has
   `"site_limit": {"calls": 500, "seconds": 60}`, right after `since_prev_at_site`:
   any later calls from the site that minute are skipped and counted. So even if the record counting them is never
-  written, the file shows the limit was reached.
+  written, the file shows the limit was reached, and a `site_limit` record with no
+  count record naming its `site_seq` in `after_site_seq` means that count was lost.
 
   A process killed without running its exit handlers (`kill -9`, or `exit!`)
   loses that last count.
