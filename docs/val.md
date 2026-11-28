@@ -118,7 +118,7 @@ nothing, or a partial line that isn't valid JSON where one left part of a line.
 `jq` stops at a line it can't parse; `jq -R 'fromjson?'` skips both.
 
 If no later record reaches that sink, the process reports the loss when it
-exits instead (by any means but `exit!` or `kill -9`), on `$stderr`:
+exits instead (by any means but `exit!`, `exec`, or `kill -9`), on `$stderr`:
 
 ```text
 loba: 2 records couldn't be written to "/app/log/trace.jsonl" (first error: Errno::EACCES: Permission denied @ rb_sysopen - /app/log/trace.jsonl)
@@ -149,7 +149,7 @@ bookkeeping that repeats from line to line.
 | `label` | The given or inferred label, or `null` |
 | `file`, `line` | Where `Loba.val` was called; `file` is the path Ruby loaded that file by, usually absolute inside an app |
 | `class_name` | The caller's class, or the class itself inside a class method; `"<anonymous class>"` for an unnamed one |
-| `method_name` | The caller's method; outside any method, Ruby's name for the frame, as a backtrace shows it: `"<main>"` (a script's top level), `"<top (required)>"` (a required file's, or irb's), `"<class:Foo>"`, `"<module:Foo>"` |
+| `method_name` | The caller's method; outside any method, Ruby's name for the frame, as a backtrace shows it, such as `"<main>"` (a script's top level), `"<top (required)>"` (a required file's, or irb's), `"<class:Foo>"`, `"<module:Foo>"` |
 | `method_type` | `"instance"` or `"class"` |
 | `site_seq` | Order of this record among records from the same call site (file and line) |
 | `since_prev_at_site` | Seconds since the previous record from the same call site, exactly the difference between their `mono_time` values; `null` for the first. A record counting skipped calls doesn't count as a previous record. |
@@ -253,7 +253,7 @@ limits apply to text that can grow with runtime data; names from your code
 - Each call site writes at most 500 records a minute. Calls past that write
   nothing, and skip evaluating and serializing their value. When a site reaches
   its limit, the first call to that site after the minute, or the process exiting
-  (by any means but `exit!` or `kill -9`), writes one record noting how many calls
+  (by any means but `exit!`, `exec`, or `kill -9`), writes one record noting how many calls
   were skipped, `0` if the site stopped at exactly 500:
 
   ```json
@@ -261,7 +261,7 @@ limits apply to text that can grow with runtime data; names from your code
   ```
 
   It has the same `seq`, `type`, and closing fields as every record and takes
-  the next `seq`, but has no `site_seq`, caller details, or value. Skipped calls
+  the next `seq`, but has no `site_seq`, `label`, class or method fields, or value. Skipped calls
   take no numbers, so `seq` and `site_seq` never skip. `after_site_seq` is the
   `site_seq` of the site's record that reached the limit, so it names the minute
   the count belongs to.
@@ -269,11 +269,15 @@ limits apply to text that can grow with runtime data; names from your code
   The site's last record before its limit, the 500th that minute, has
   `"site_limit": {"calls": 500, "seconds": 60}`, right after `since_prev_at_site`:
   any later calls from the site that minute are skipped and counted. So even if the record counting them is never
-  written, the file shows the limit was reached, and a `site_limit` record with no
-  count record naming its `site_seq` in `after_site_seq` means that count was lost.
+  written, the file shows the limit was reached. A `site_limit` record with no
+  count record naming its `site_seq` in `after_site_seq` means one of three
+  things: the count is still pending (the site hasn't been called since, and the
+  process hasn't exited), it went to another sink (a count goes where the site's
+  most recent call wrote), or it was lost.
 
-  A process killed without running its exit handlers (`kill -9`, or `exit!`)
-  loses that last count.
+  A process that ends without running its exit handlers (`kill -9`, `exit!`, or
+  `exec`) loses that last count, and so do calls made from an exit handler that
+  runs after loba's (below).
 
   Loba writes it from an exit handler registered when loba is loaded, and exit
   handlers run last-registered first. Some test runners run the tests from an
