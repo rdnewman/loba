@@ -69,7 +69,7 @@ Fields come in this order on every line, as with
 | `label` | The given label, or `null` |
 | `file`, `line` | Where `Loba.ts` was called; `file` is the path Ruby loaded that file by, usually absolute inside an app |
 | `class_name` | The caller's class, or the class itself inside a class method; `"<anonymous class>"` for an unnamed one |
-| `method_name` | The caller's method; `"<anonymous method>"` outside any method |
+| `method_name` | The caller's method; outside any method, Ruby's name for the frame, as a backtrace shows it: `"<main>"` (a script's top level), `"<top (required)>"` (a required file's, or irb's), `"<class:Foo>"`, `"<module:Foo>"` |
 | `method_type` | `"instance"` or `"class"` |
 | `site_seq` | Order of this record among checkpoints from the same call site (file and line) |
 | `since_prev_ts` | Seconds since the previous checkpoint anywhere in the run; `null` for the first |

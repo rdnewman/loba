@@ -69,12 +69,14 @@ module Loba
       end
 
       # @return [Symbol, String] the frame's method, including the method that
-      #   encloses a block or lambda; +"<anonymous method>"+ outside any method
+      #   encloses a block or lambda; outside any method, Ruby's own name for
+      #   the frame, as a backtrace shows it: +"<main>"+, +"<top (required)>"+,
+      #   +"<class:Foo>"+, +"<module:Foo>"+
       def method_name
         value = frame_binding.eval("__method__")
 
         if value.nil? || value.empty?
-          "<anonymous method>"
+          location.base_label
         else
           value
         end
