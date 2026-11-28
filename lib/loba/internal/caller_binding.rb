@@ -59,8 +59,9 @@ module Loba
         end
       end
 
-      # @return [Symbol] +:class+ inside a class or module method; otherwise
-      #   +:instance+
+      # @return [Symbol] +:class+ when +self+ is a class or module (a class or
+      #   module method, or a class, module, or +class << self+ body);
+      #   otherwise +:instance+
       def method_type
         if module_self?
           :class
